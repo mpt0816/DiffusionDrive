@@ -11,7 +11,13 @@ class WarmupCosLR(_LRScheduler):
         self.lr = lr
         self.epochs = epochs
         self.warmup_epochs = warmup_epochs
-        super(WarmupCosLR, self).__init__(optimizer, last_epoch, verbose)
+        self.lr_scales = [
+            float(group.get("lr_scale", group["lr"] / lr if lr else 1.0))
+            for group in optimizer.param_groups
+        ]
+        # PyTorch 2.7 removed the deprecated verbose argument from
+        # _LRScheduler.__init__. Keep it in our API for caller compatibility.
+        super().__init__(optimizer, last_epoch)
 
     def state_dict(self):
         """Returns the state of the scheduler as a :class:`dict`.
@@ -48,7 +54,4 @@ class WarmupCosLR(_LRScheduler):
                     / (self.epochs - self.warmup_epochs)
                 )
             )
-        if "lr_scale" in self.optimizer.param_groups[0]:
-            return [lr * group["lr_scale"] for group in self.optimizer.param_groups]
-
-        return [lr for _ in self.optimizer.param_groups]
+        return [lr * scale for scale in self.lr_scales]

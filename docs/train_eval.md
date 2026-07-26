@@ -18,8 +18,8 @@ Before starting training, ensure that you correctly set the `bkb_path` to the pa
 python $NAVSIM_DEVKIT_ROOT/navsim/planning/script/run_training.py \
         agent=diffusiondrive_agent \
         experiment_name=training_diffusiondrive_agent  \
-        train_test_split=navtrain  \
-        split=trainval   \
+        train_test_split=mini  \
+        split=mini   \
         trainer.params.max_epochs=100 \
         cache_path="${NAVSIM_EXP_ROOT}/training_cache/" \
         use_cache_without_dataset=True  \
@@ -33,7 +33,7 @@ python $NAVSIM_DEVKIT_ROOT/navsim/planning/script/run_pdm_score.py \
         train_test_split=navtest \
         agent=diffusiondrive_agent \
         worker=ray_distributed \
-        agent.checkpoint_path=$CKPT \
+        agent.checkpoint_path=/pfs/pfs-QUyBi7/mpt/dataset/DiffusionDrive/experiments/training_diffusiondrive_agent/2026.07.26.16.19.42/lightning_logs/version_0/checkpoints/ddd.ckpt \
         experiment_name=diffusiondrive_agent_eval
 ```
 

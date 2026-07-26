@@ -4,6 +4,7 @@ Implements the TransFuser vision backbone.
 
 import copy
 import math
+from pathlib import Path
 
 import timm
 import torch
@@ -20,12 +21,13 @@ class TransfuserBackbone(nn.Module):
 
         super().__init__()
         self.config = config
-        try:
-            self.image_encoder = timm.create_model(config.image_architecture, pretrained=True, features_only=True)
-        except Exception as e:
-            print(f"Failed to load image encoder with error: {e}")
+        if Path(config.bkb_path).is_file():
             self.image_encoder = timm.create_model(config.image_architecture, pretrained=True, features_only=True,
                                                    pretrained_cfg_overlay=dict(file=config.bkb_path))
+        else:
+            self.image_encoder = timm.create_model(
+                config.image_architecture, pretrained=True, features_only=True
+            )
         if config.use_ground_plane:
             in_channels = 2 * config.lidar_seq_len
         else:
