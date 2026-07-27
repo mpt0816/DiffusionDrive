@@ -5,10 +5,10 @@ import logging
 import hydra
 from hydra.utils import instantiate
 from omegaconf import DictConfig
-from torch.utils.data import DataLoader
 import pytorch_lightning as pl
 import torch
 import torch.distributed as dist
+from torch.utils.data import DataLoader
 
 from navsim.agents.abstract_agent import AbstractAgent
 from navsim.common.dataclasses import SceneFilter
@@ -86,6 +86,7 @@ def main(cfg: DictConfig) -> None:
     :param cfg: omegaconf dictionary
     """
 
+    # Use RTX 5090 Tensor Cores without changing mixed-precision semantics.
     torch.set_float32_matmul_precision("high")
     pl.seed_everything(cfg.seed, workers=True)
     logger.info(f"Global Seed set to {cfg.seed}")
@@ -141,6 +142,7 @@ def main(cfg: DictConfig) -> None:
             val_dataloaders=val_dataloader,
         )
     finally:
+        # PyTorch 2.7 requires explicit process-group cleanup on DDP exit.
         if dist.is_available() and dist.is_initialized():
             dist.destroy_process_group()
 

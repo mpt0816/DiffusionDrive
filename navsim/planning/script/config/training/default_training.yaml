@@ -38,7 +38,7 @@ trainer:
 
     accelerator: gpu  # distribution method
     strategy: ddp
-    precision: bf16-mixed  # avoids FP16 GradScaler overflows on recent GPUs
+    precision: bf16-mixed  # stable mixed precision on RTX 5090
     num_nodes: 1  # Number of nodes used for training
 
     num_sanity_val_steps: 0  # number of validation steps to run before training begins
