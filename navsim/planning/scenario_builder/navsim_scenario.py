@@ -172,7 +172,7 @@ class NavSimScenario(AbstractScenario):
         rear_axle_acceleration_2d = StateVector2D(*self._scene.frames[frame_idx].ego_status.ego_acceleration)
         return EgoState.build_from_rear_axle(
             StateSE2(*self._scene.frames[frame_idx].ego_status.ego_pose),
-            tire_steering_angle=0.0,
+            tire_steering_angle=self._scene.frames[frame_idx].ego_status.steering_angle,
             vehicle_parameters=self._ego_vehicle_parameters,
             time_point=self.get_time_point(iteration),
             rear_axle_velocity_2d=rear_axle_velocity_2d,

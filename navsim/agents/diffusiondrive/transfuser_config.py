@@ -75,12 +75,8 @@ class TransfuserConfig:
     tf_num_head: int = 8
     tf_dropout: float = 0.0
 
-    # Pluto-style ego-state encoder
+    # Ego status: command (4), velocity (2), acceleration (2), steering (1)
     ego_status_dim: int = 9
-    ego_state_dropout: float = 0.75
-    ego_state_always_visible_channels: int = 4
-    ego_state_attention_gate_init: float = 0.0
-    ego_steering_residual_max_scale: float = 0.1
 
     # detection
     num_bounding_boxes: int = 30
