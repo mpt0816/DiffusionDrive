@@ -12,6 +12,7 @@ from navsim.agents.diffusiondrive.modules.conditional_unet1d import ConditionalU
 import torch.nn.functional as F
 from navsim.agents.diffusiondrive.modules.blocks import linear_relu_ln,bias_init_with_prob, gen_sineembed_for_position, GridSampleCrossBEVAttention
 from navsim.agents.diffusiondrive.modules.multimodal_loss import LossComputer
+from navsim.agents.diffusiondrive.modules.state_attention_encoder import StateAttentionEncoder
 from torch.nn import TransformerDecoder,TransformerDecoderLayer
 from typing import Any, List, Dict, Optional, Union
 class V2TransfuserModel(nn.Module):
@@ -38,7 +39,14 @@ class V2TransfuserModel(nn.Module):
 
         # usually, the BEV features are variable in size.
         self._bev_downscale = nn.Conv2d(512, config.tf_d_model, kernel_size=1)
-        self._status_encoding = nn.Linear(4 + 2 + 2, config.tf_d_model)
+        self._status_encoding = StateAttentionEncoder(
+            state_channels=config.ego_status_dim,
+            hidden_dim=config.tf_d_model,
+            state_dropout=config.ego_state_dropout,
+            always_visible_channels=config.ego_state_always_visible_channels,
+            attention_gate_init=config.ego_state_attention_gate_init,
+            steering_max_scale=config.ego_steering_residual_max_scale,
+        )
 
         self._bev_semantic_head = nn.Sequential(
             nn.Conv2d(

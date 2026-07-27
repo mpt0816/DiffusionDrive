@@ -14,9 +14,15 @@ from nuplan.common.maps.abstract_map import AbstractMap, SemanticMapLayer, MapOb
 from nuplan.common.actor_state.oriented_box import OrientedBox
 from nuplan.common.actor_state.state_representation import StateSE2
 from nuplan.common.actor_state.tracked_objects_types import TrackedObjectType
+from nuplan.common.actor_state.vehicle_parameters import get_pacifica_parameters
 
 from navsim.agents.diffusiondrive.transfuser_config import TransfuserConfig
-from navsim.common.dataclasses import AgentInput, Scene, Annotations
+from navsim.common.dataclasses import (
+    NAVSIM_INTERVAL_LENGTH,
+    AgentInput,
+    Annotations,
+    Scene,
+)
 from navsim.common.enums import BoundingBoxIndex, LidarIndex
 from navsim.planning.scenario_builder.navsim_scenario_utils import tracked_object_types
 from navsim.planning.training.abstract_feature_target_builder import AbstractFeatureBuilder, AbstractTargetBuilder
@@ -31,10 +37,11 @@ class TransfuserFeatureBuilder(AbstractFeatureBuilder):
         :param config: global config dataclass of TransFuser
         """
         self._config = config
+        self._wheel_base = get_pacifica_parameters().wheel_base
 
     def get_unique_name(self) -> str:
         """Inherited, see superclass."""
-        return "transfuser_feature"
+        return "transfuser_feature_pluto_ego_v1"
 
     def compute_features(self, agent_input: AgentInput) -> Dict[str, torch.Tensor]:
         """Inherited, see superclass."""
@@ -47,10 +54,35 @@ class TransfuserFeatureBuilder(AbstractFeatureBuilder):
                 torch.tensor(agent_input.ego_statuses[-1].driving_command, dtype=torch.float32),
                 torch.tensor(agent_input.ego_statuses[-1].ego_velocity, dtype=torch.float32),
                 torch.tensor(agent_input.ego_statuses[-1].ego_acceleration, dtype=torch.float32),
+                torch.tensor(
+                    [self._estimate_steering_angle(agent_input)], dtype=torch.float32
+                ),
             ],
         )
 
         return features
+
+    def _estimate_steering_angle(self, agent_input: AgentInput) -> float:
+        """Estimate tire steering angle from the two latest ego states, as in Pluto."""
+        if len(agent_input.ego_statuses) < 2:
+            return 0.0
+
+        previous_status, current_status = agent_input.ego_statuses[-2:]
+        longitudinal_speed = float(current_status.ego_velocity[0])
+        if abs(longitudinal_speed) < 0.2:
+            return 0.0
+
+        heading_delta = float(
+            current_status.ego_pose[2] - previous_status.ego_pose[2]
+        )
+        heading_delta = (heading_delta + np.pi) % (2 * np.pi) - np.pi
+        yaw_rate = heading_delta / NAVSIM_INTERVAL_LENGTH
+        steering_angle = np.arctan(
+            yaw_rate * self._wheel_base / abs(longitudinal_speed)
+        )
+        return float(
+            np.clip(steering_angle, -2.0 / 3.0 * np.pi, 2.0 / 3.0 * np.pi)
+        )
 
     def _get_camera_feature(self, agent_input: AgentInput) -> torch.Tensor:
         """
