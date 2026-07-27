@@ -3,7 +3,7 @@
 ## 1. Cache dataset for faster training and evaluation
 ```bash
 # cache dataset for training
-python navsim/planning/script/run_dataset_caching.py agent=diffusiondrive_agent experiment_name=training_diffusiondrive_agent train_test_split=navtrain
+python navsim/planning/script/run_dataset_caching.py agent=diffusiondrive_agent experiment_name=training_diffusiondrive_agent train_test_split=trainval
 
 # cache dataset for evaluation
 python navsim/planning/script/run_metric_caching.py train_test_split=navtest cache.cache_path=$NAVSIM_EXP_ROOT/metric_cache
@@ -18,7 +18,7 @@ Before starting training, ensure that you correctly set the `bkb_path` to the pa
 python $NAVSIM_DEVKIT_ROOT/navsim/planning/script/run_training.py \
         agent=diffusiondrive_agent \
         experiment_name=training_diffusiondrive_agent  \
-        train_test_split=navtrain  \
+        train_test_split=trainval  \
         split=trainval   \
         trainer.params.max_epochs=100 \
         cache_path="${NAVSIM_EXP_ROOT}/training_cache/" \
