@@ -17,6 +17,7 @@ from nuplan.common.actor_state.state_representation import StateSE2
 from nuplan.common.maps.abstract_map import AbstractMap
 from nuplan.common.maps.nuplan_map.map_factory import get_maps_api
 from nuplan.database.maps_db.gpkg_mapsdb import MAP_LOCATIONS
+from nuplan.common.actor_state.vehicle_parameters import get_pacifica_parameters
 from nuplan.database.utils.pointclouds.lidar import LidarPointCloud
 
 from navsim.planning.simulation.planner.pdm_planner.utils.pdm_geometry_utils import (
@@ -26,6 +27,22 @@ from navsim.planning.simulation.planner.pdm_planner.utils.pdm_geometry_utils imp
 NAVSIM_INTERVAL_LENGTH: float = 0.5
 OPENSCENE_DATA_ROOT = os.environ.get("OPENSCENE_DATA_ROOT")
 NUPLAN_MAPS_ROOT = os.environ.get("NUPLAN_MAPS_ROOT")
+
+
+def _estimate_tire_steering_angle(
+    current_pose: npt.NDArray[np.float64],
+    previous_pose: Optional[npt.NDArray[np.float64]],
+    longitudinal_velocity: float,
+) -> float:
+    """Estimate tire steering angle for OpenScene logs, which do not store it directly."""
+    if previous_pose is None or abs(longitudinal_velocity) < 0.2:
+        return 0.0
+    heading_delta = float(current_pose[2] - previous_pose[2])
+    heading_delta = (heading_delta + np.pi) % (2 * np.pi) - np.pi
+    yaw_rate = heading_delta / NAVSIM_INTERVAL_LENGTH
+    wheel_base = get_pacifica_parameters().wheel_base
+    steering_angle = np.arctan(yaw_rate * wheel_base / abs(longitudinal_velocity))
+    return float(np.clip(steering_angle, -2.0 / 3.0 * np.pi, 2.0 / 3.0 * np.pi))
 
 
 @dataclass
@@ -136,6 +153,7 @@ class EgoStatus:
     ego_velocity: npt.NDArray[np.float32]
     ego_acceleration: npt.NDArray[np.float32]
     driving_command: npt.NDArray[np.int]
+    steering_angle: float = 0.0
     in_global_frame: bool = False  # False for AgentInput
 
 
@@ -175,6 +193,14 @@ class AgentInput:
             )
             global_ego_poses.append(global_ego_pose)
 
+        steering_angles = [
+            _estimate_tire_steering_angle(
+                global_ego_poses[frame_idx],
+                global_ego_poses[frame_idx - 1] if frame_idx > 0 else None,
+                float(scene_dict_list[frame_idx]["ego_dynamic_state"][0]),
+            )
+            for frame_idx in range(num_history_frames)
+        ]
         local_ego_poses = convert_absolute_to_relative_se2_array(
             StateSE2(*global_ego_poses[-1]), np.array(global_ego_poses, dtype=np.float64)
         )
@@ -191,6 +217,7 @@ class AgentInput:
                 ego_velocity=np.array(ego_dynamic_state[:2], dtype=np.float32),
                 ego_acceleration=np.array(ego_dynamic_state[2:], dtype=np.float32),
                 driving_command=scene_dict_list[frame_idx]["driving_command"],
+                steering_angle=steering_angles[frame_idx],
             )
             ego_statuses.append(ego_status)
 
@@ -358,6 +385,7 @@ class Scene:
                     ego_velocity=frame_ego_status.ego_velocity,
                     ego_acceleration=frame_ego_status.ego_acceleration,
                     driving_command=frame_ego_status.driving_command,
+                    steering_angle=frame_ego_status.steering_angle,
                 )
             )
             cameras.append(self.frames[frame_idx].cameras)
@@ -383,7 +411,7 @@ class Scene:
         )
 
     @classmethod
-    def _build_ego_status(cls, scene_frame: Dict) -> EgoStatus:
+    def _build_ego_status(cls, scene_frame: Dict, previous_scene_frame: Optional[Dict] = None) -> EgoStatus:
         """Helper classmethod to load ego status dataclass from logs."""
         ego_translation = scene_frame["ego2global_translation"]
         ego_quaternion = Quaternion(*scene_frame["ego2global_rotation"])
@@ -392,11 +420,22 @@ class Scene:
             dtype=np.float64,
         )
         ego_dynamic_state = scene_frame["ego_dynamic_state"]
+        previous_ego_pose = None
+        if previous_scene_frame is not None:
+            previous_translation = previous_scene_frame["ego2global_translation"]
+            previous_quaternion = Quaternion(*previous_scene_frame["ego2global_rotation"])
+            previous_ego_pose = np.array(
+                [previous_translation[0], previous_translation[1], previous_quaternion.yaw_pitch_roll[0]],
+                dtype=np.float64,
+            )
         return EgoStatus(
             ego_pose=global_ego_pose,
             ego_velocity=np.array(ego_dynamic_state[:2], dtype=np.float32),
             ego_acceleration=np.array(ego_dynamic_state[2:], dtype=np.float32),
             driving_command=scene_frame["driving_command"],
+            steering_angle=_estimate_tire_steering_angle(
+                global_ego_pose, previous_ego_pose, float(ego_dynamic_state[0])
+            ),
             in_global_frame=True,
         )
 
@@ -431,7 +470,10 @@ class Scene:
 
         frames: List[Frame] = []
         for frame_idx in range(len(scene_dict_list)):
-            global_ego_status = cls._build_ego_status(scene_dict_list[frame_idx])
+            global_ego_status = cls._build_ego_status(
+                scene_dict_list[frame_idx],
+                scene_dict_list[frame_idx - 1] if frame_idx > 0 else None,
+            )
             annotations = cls._build_annotations(scene_dict_list[frame_idx])
 
             sensor_names = sensor_config.get_sensors_at_iteration(frame_idx)

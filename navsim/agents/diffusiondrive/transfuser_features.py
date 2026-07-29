@@ -16,7 +16,11 @@ from nuplan.common.actor_state.state_representation import StateSE2
 from nuplan.common.actor_state.tracked_objects_types import TrackedObjectType
 
 from navsim.agents.diffusiondrive.transfuser_config import TransfuserConfig
-from navsim.common.dataclasses import AgentInput, Scene, Annotations
+from navsim.common.dataclasses import (
+    AgentInput,
+    Annotations,
+    Scene,
+)
 from navsim.common.enums import BoundingBoxIndex, LidarIndex
 from navsim.planning.scenario_builder.navsim_scenario_utils import tracked_object_types
 from navsim.planning.training.abstract_feature_target_builder import AbstractFeatureBuilder, AbstractTargetBuilder
@@ -34,7 +38,7 @@ class TransfuserFeatureBuilder(AbstractFeatureBuilder):
 
     def get_unique_name(self) -> str:
         """Inherited, see superclass."""
-        return "transfuser_feature"
+        return "transfuser_feature_pluto"
 
     def compute_features(self, agent_input: AgentInput) -> Dict[str, torch.Tensor]:
         """Inherited, see superclass."""
@@ -47,6 +51,9 @@ class TransfuserFeatureBuilder(AbstractFeatureBuilder):
                 torch.tensor(agent_input.ego_statuses[-1].driving_command, dtype=torch.float32),
                 torch.tensor(agent_input.ego_statuses[-1].ego_velocity, dtype=torch.float32),
                 torch.tensor(agent_input.ego_statuses[-1].ego_acceleration, dtype=torch.float32),
+                torch.tensor(
+                    [agent_input.ego_statuses[-1].steering_angle], dtype=torch.float32
+                ),
             ],
         )
 

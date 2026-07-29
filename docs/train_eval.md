@@ -37,6 +37,6 @@ python $NAVSIM_DEVKIT_ROOT/navsim/planning/script/run_pdm_score.py \
         train_test_split=navtest \
         agent=diffusiondrive_agent \
         worker=ray_distributed \
-        agent.checkpoint_path=/home/deepway/mpt/dataset/DiffusionDrive/origin/trainval/training_diffusiondrive_agent/2026.07.29.15.16.47/lightning_logs/version_0/checkpoints/origin_model.ckpt \
+        agent.checkpoint_path=/home/deepway/mpt/dataset/DiffusionDrive/pluto/trainval/training_diffusiondrive_agent/2026.07.29.17.41.17/lightning_logs/version_0/checkpoints/pluto_model.ckpt \
         experiment_name=diffusiondrive_agent_eval
 ```

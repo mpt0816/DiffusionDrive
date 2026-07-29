@@ -75,6 +75,9 @@ class TransfuserConfig:
     tf_num_head: int = 8
     tf_dropout: float = 0.0
 
+    # Ego status: command (4), velocity (2), acceleration (2), steering (1)
+    ego_status_dim: int = 9
+
     # detection
     num_bounding_boxes: int = 30
 
