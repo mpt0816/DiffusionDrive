@@ -12,6 +12,7 @@ from navsim.agents.diffusiondrive.modules.conditional_unet1d import ConditionalU
 import torch.nn.functional as F
 from navsim.agents.diffusiondrive.modules.blocks import linear_relu_ln,bias_init_with_prob, gen_sineembed_for_position, GridSampleCrossBEVAttention
 from navsim.agents.diffusiondrive.modules.multimodal_loss import LossComputer
+from navsim.agents.diffusiondrive.modules.ego_state_dropout import EgoStateDropout
 from torch.nn import TransformerDecoder,TransformerDecoderLayer
 from typing import Any, List, Dict, Optional, Union
 class V2TransfuserModel(nn.Module):
@@ -38,6 +39,7 @@ class V2TransfuserModel(nn.Module):
 
         # usually, the BEV features are variable in size.
         self._bev_downscale = nn.Conv2d(512, config.tf_d_model, kernel_size=1)
+        self._ego_state_dropout = EgoStateDropout(config.ego_state_dropout)
         self._status_encoding = nn.Linear(config.ego_status_dim, config.tf_d_model)
 
         self._bev_semantic_head = nn.Sequential(
@@ -107,7 +109,9 @@ class V2TransfuserModel(nn.Module):
         concat_cross_bev_shape = bev_feature.shape[2:]
         bev_feature = self._bev_downscale(bev_feature).flatten(-2, -1)
         bev_feature = bev_feature.permute(0, 2, 1)
-        status_encoding = self._status_encoding(status_feature)
+        status_encoding = self._status_encoding(
+            self._ego_state_dropout(status_feature)
+        )
 
         keyval = torch.concatenate([bev_feature, status_encoding[:, None]], dim=1)
         keyval += self._keyval_embedding.weight[None, ...]
